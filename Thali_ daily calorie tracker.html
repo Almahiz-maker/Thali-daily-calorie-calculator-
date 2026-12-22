@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Thali: daily calorie tracker</title>
+<meta name="claude:search" content="A daily calorie tracker and diet planner with Indian foods. Enter age, height, weight and activity to get calorie intake and burn targets, a meal plan, and a food and exercise log.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e9eeea;--card:#fff;--ink:#14261e;--mut:#56685f;--line:#cbd6cf;--leaf:#1f7a4d;--hal:#e5a100;--chi:#c2412d;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1b16;--card:#172720;--ink:#e8f1ec;--mut:#9fb3a8;--line:#2c4338;--leaf:#4cc083;--chi:#ff7d66}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1b16;--card:#172720;--ink:#e8f1ec;--mut:#9fb3a8;--line:#2c4338;--leaf:#4cc083;--chi:#ff7d66}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Bricolage Grotesque',system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:20px 16px 40px}h1{font-size:2rem;margin:0}h2{font-size:1.25rem;margin:32px 0 10px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}label{font-size:.85rem;color:var(--mut);display:block}
+input,select,button{font:inherit;width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-width:0}
+button{background:var(--leaf);border:0;color:var(--card);font-weight:800;cursor:pointer}
+.ring{width:240px;height:240px;margin:18px auto;border-radius:50%;display:grid;place-items:center;border:8px solid var(--line);background:var(--card)}
+.fill{grid-area:1/1;width:208px;height:208px;border-radius:50%;background:conic-gradient(var(--c,var(--leaf)) var(--p,0%),var(--line) 0)}
+.mid{grid-area:1/1;width:164px;height:164px;border-radius:50%;background:var(--card);display:grid;place-content:center;text-align:center}
+.mid b{font-size:2.6rem;line-height:1}
+ul{list-style:none;padding:0;margin:0}li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+li button{width:auto;padding:0 8px;background:none;color:var(--chi)}p{margin:8px 0}small{color:var(--mut)}
+</style></head><body><main>
+<h1>Thali</h1><small>Your food, your burn, one day at a time.</small>
+<div class="ring"><div class="fill" id="fill"></div><div class="mid"><b id="left">0</b><span id="leftLbl">set up below</span></div></div>
+<p id="sum" style="text-align:center"></p>
+
+<h2>About you</h2>
+<div class="box grid">
+<label>Age<input id="age" type="number" value="21"></label>
+<label>Sex<select id="sex"><option value="m">Male</option><option value="f">Female</option></select></label>
+<label>Height (cm)<input id="ht" type="number" placeholder="170"></label>
+<label>Weight (kg)<input id="wt" type="number" placeholder="65"></label>
+<label>Daily routine<select id="act"><option value="1.2">Mostly sitting</option><option value="1.375">Light movement</option><option value="1.55">Active</option><option value="1.725">Very active</option></select></label>
+<label>Goal<select id="goal"><option value="lose">Lose fat</option><option value="keep" selected>Maintain</option><option value="gain">Gain muscle</option></select></label>
+<label>Food<select id="diet"><option value="veg">Vegetarian</option><option value="egg">Egg + veg</option><option value="non">Non veg</option></select></label>
+<label>&nbsp;<button id="save">Make my plan</button></label>
+</div>
+<div id="plan"></div>
+
+<h2>Food eaten today</h2>
+<div class="box">
+<div class="grid"><label>Food<select id="food"></select></label><label>Servings<input id="qty" type="number" value="1" step="0.5" min="0.5"></label></div>
+<p><button id="addFood">Add food</button></p>
+<div class="grid"><input id="cname" placeholder="Other food" aria-label="Other food name"><input id="ccal" type="number" placeholder="Calories" aria-label="Other food calories"></div>
+<p><button id="addC">Add other food</button></p><ul id="flog"></ul></div>
+
+<h2>Exercise today</h2>
+<div class="box">
+<div class="grid"><label>Activity<select id="ex"></select></label><label>Minutes<input id="min" type="number" value="30"></label></div>
+<p><button id="addEx">Add exercise</button></p><ul id="elog"></ul></div>
+
+<h2>Last 7 days</h2><div class="box"><ul id="hist"></ul></div>
+<p><small>These are estimates, not medical advice. If you have a health condition, check with a doctor or dietitian. Data stays in this browser.</small></p>
+</main>
+<script>
+const $=i=>document.getElementById(i),R=Math.round;
+const F=[["Roti (1)",100],["Rice (1 katori)",180],["Dal (1 katori)",150],["Sabzi (1 katori)",120],["Paneer (100 g)",265],["Curd (1 katori)",90],["Milk (1 glass)",150],["Poha (1 plate)",250],["Paratha (1)",220],["Chole (1 katori)",210],["Rajma (1 katori)",200],["Egg (1)",75],["Chicken curry (150 g)",250],["Banana (1)",105],["Apple (1)",95],["Roasted chana (30 g)",110],["Peanuts (30 g)",170],["Chai with sugar",90],["Samosa (1)",260],["Maggi (1 pack)",310]];
+const E=[["Walking",3.5],["Brisk walking",4.3],["Jogging",7],["Running",9.8],["Cycling",6.8],["Gym weights",5],["Skipping",11],["Yoga",2.8],["Badminton",5.5],["Cricket",4.8]];
+$("food").innerHTML=F.map((f,i)=>`<option value="${i}">${f[0]}, ${f[1]} cal</option>`).join("");
+$("ex").innerHTML=E.map((e,i)=>`<option value="${i}">${e[0]}</option>`).join("");
+let S={me:null,days:{}};
+try{S=JSON.parse(localStorage.getItem("thali"))||S}catch(e){}
+const key=(d=new Date())=>d.toDateString();
+const day=()=>S.days[key()]||(S.days[key()]={f:[],e:[]});
+const sum=a=>a.reduce((t,x)=>t+x[1],0);
+const save=()=>{try{localStorage.setItem("thali",JSON.stringify(S))}catch(e){}};
+const IDS=["age","sex","ht","wt","act","goal","diet"];
+
+function calc(m){
+ const bmi=m.wt/(m.ht/100)**2,bmr=10*m.wt+6.25*m.ht-5*m.age+(m.sex=="m"?5:-161),tdee=bmr*m.act;
+ let goal=m.goal,note="";
+ if(goal=="lose"&&bmi<18.5){goal="keep";note="Your BMI is already low, so this plan does not cut calories."}
+ const eat=Math.max(goal=="lose"?tdee-400:goal=="gain"?tdee+300:tdee,m.sex=="m"?1500:1200);
+ return{bmi,bmr,tdee,eat,goal,note,ex:goal=="lose"?300:goal=="gain"?150:250,pro:m.wt*(goal=="keep"?1:1.5)}
+}
+function plan(m,c){
+ const p={veg:["Paneer (100 g)","Rajma (1 katori)"],egg:["Egg (1)","Rajma (1 katori)"],non:["Egg (1)","Chicken curry (150 g)"]}[m.diet];
+ const meals=[["Breakfast",.25,["Poha (1 plate)","Milk (1 glass)",p[0]]],["Lunch",.35,["Roti (1)","Dal (1 katori)","Sabzi (1 katori)","Rice (1 katori)","Curd (1 katori)"]],["Snack",.12,["Banana (1)","Roasted chana (30 g)"]],["Dinner",.28,["Roti (1)",p[1],"Sabzi (1 katori)"]]];
+ return meals.map(([n,share,items])=>{
+  const get=x=>F.find(f=>f[0]==x)[1],base=items.reduce((t,x)=>t+get(x),0),k=Math.max(.5,R(c.eat*share/base*4)/4);
+  return`<li><span><b>${n}</b><br><small>${items.map(x=>k+" × "+x).join(", ")}</small></span><span>${R(base*k)}</span></li>`}).join("")
+}
+function draw(){
+ const d=day(),m=S.me,inn=sum(d.f),out=sum(d.e);
+ const list=(k,id)=>$(id).innerHTML=d[k].map((x,i)=>`<li><span>${x[0].replace(/</g,"&lt;")}</span><span>${x[1]} cal <button data-k="${k}" data-i="${i}" aria-label="Remove">✕</button></span></li>`).join("")||"<li><small>Nothing added yet.</small></li>";
+ list("f","flog");list("e","elog");
+ $("hist").innerHTML=[...Array(7)].map((_,i)=>{const t=new Date();t.setDate(t.getDate()-i);const h=S.days[key(t)]||{f:[],e:[]};return`<li><span>${t.toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short"})}</span><span>${sum(h.f)} eaten, ${sum(h.e)} exercise</span></li>`}).join("");
+ $("sum").textContent=`${inn} eaten, ${out} burned in exercise`;
+ if(!m){$("plan").innerHTML="";return}
+ if(m.age<18){$("plan").innerHTML="<p>Calorie targets here are for adults. If you are under 18, please ask a doctor.</p>";$("left").textContent=inn;$("leftLbl").textContent="cal eaten";return}
+ const c=calc(m),l=R(c.eat-inn);
+ $("left").textContent=Math.abs(l);$("leftLbl").textContent=l<0?"cal over":"cal left to eat";
+ $("fill").style.setProperty("--p",Math.min(100,inn/c.eat*100)+"%");$("fill").style.setProperty("--c",l<0?"var(--chi)":"var(--leaf)");
+ $("plan").innerHTML=`<h2>Your targets</h2><div class="box"><ul>
+<li><span>Eat each day</span><b>${R(c.eat)} cal</b></li>
+<li><span>Total burn each day (estimate)</span><b>${R(c.tdee)} cal</b></li>
+<li><span>Of that, aim to burn by exercise</span><b>${c.ex} cal</b></li>
+<li><span>Body at rest (BMR)</span><b>${R(c.bmr)} cal</b></li>
+<li><span>Protein</span><b>${R(c.pro)} g</b></li>
+<li><span>BMI</span><b>${c.bmi.toFixed(1)}</b></li></ul><p>${c.note}</p></div>
+<h2>Your diet plan</h2><div class="box"><ul>${plan(m,c)}</ul><small>Numbers on the left of × are servings. Totals are approximate.</small></div>`
+}
+$("save").onclick=()=>{const m={};IDS.forEach(i=>m[i]=$(i).value);["age","ht","wt","act"].forEach(i=>m[i]=+m[i]);
+ if(!(m.age>0&&m.ht>=100&&m.ht<=250&&m.wt>=30&&m.wt<=300)){$("plan").innerHTML="<p>Enter a valid age, height in cm and weight in kg.</p>";return}
+ S.me=m;save();draw()};
+const add=(k,n,c)=>{day()[k].push([n,R(c)]);save();draw()};
+$("addFood").onclick=()=>{const f=F[$("food").value],q=+$("qty").value;if(q>0)add("f",q+" × "+f[0],f[1]*q)};
+$("addC").onclick=()=>{const n=$("cname").value.trim(),c=+$("ccal").value;if(n&&c>0){add("f",n,c);$("cname").value=$("ccal").value=""}};
+$("addEx").onclick=()=>{const e=E[$("ex").value],t=+$("min").value,w=S.me?S.me.wt:+$("wt").value||65;if(t>0)add("e",e[0]+", "+t+" min",e[1]*w*t/60)};
+document.addEventListener("click",ev=>{const b=ev.target.dataset;if(b.k){day()[b.k].splice(+b.i,1);save();draw()}});
+if(S.me)IDS.forEach(i=>$(i).value=S.me[i]);
+draw();
+</script></body></html>
